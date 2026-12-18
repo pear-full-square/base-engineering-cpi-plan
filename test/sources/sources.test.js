@@ -1,4 +1,4 @@
-// cpi-plan/sources on a stand-in CPI (a git checkout, its origin a bare
+// cpi/plan/sources on a stand-in CPI (a git checkout, its origin a bare
 // repository, its orgs.json stand-in organisations, its sources list and an
 // empty third-party list, so no npm and no network; its sources/: haicc's
 // pins and a stand-in haicc recording its download), never CPI's own;
@@ -6,14 +6,16 @@
 // url.<base>.insteadOf): a third-party fork on master, a module and a
 // package on main. Cloned without --refresh, the root written, the release
 // composed; fetched with --refresh; a clone not listed removed; the
-// omissions differing, a bad list and a usage thrown. Removed after.
+// omissions differing, a bad list and a usage thrown. --dry-run: what it
+// would clone, fetch and compose said, its attachment the run's, nothing
+// written. Removed after.
 import test, { hook } from 'brittle'
 import process from 'bare-process'
 import { readFileSync, existsSync, readdirSync, readlinkSync, mkdirSync, rmSync, writeFileSync } from 'bare-fs'
 import { join } from 'bare-path'
 import { run } from 'base-engineering-cpi'
 import { put, scratch, git, standInExec, cpiCheckout } from 'base-engineering-cpi/test/stand-in.js'
-import { sources } from '../index.js'
+import { sources } from '../../index.js'
 
 const dirs = []
 const env = ['GIT_CONFIG_COUNT', 'GIT_CONFIG_KEY_0', 'GIT_CONFIG_VALUE_0']
@@ -66,11 +68,11 @@ function scene () {
   const calls = () => existsSync(join(root, 'haicc-calls')) ? readFileSync(join(root, 'haicc-calls'), 'utf8').trim().split('\n') : []
   return { root, cpi, src, code: join(src, 'code'), commit, origin, calls }
 }
-const form = (cpi, flags = {}, args = []) => ({ protocol: 'cpi-plan', action: 'sources', uri: ['.'], args, flags: { at: cpi, ...flags } })
+const form = (cpi, flags = {}, args = []) => ({ protocol: 'cpi/plan', action: 'sources', uri: ['.'], args, flags: { at: cpi, ...flags } })
 const state = (code, repo) => [git(join(code, repo), 'symbolic-ref', '--short', 'HEAD'), git(join(code, repo), 'rev-parse', 'HEAD'), git(join(code, repo), 'status', '--porcelain')]
 const value = a => a.attachments[0].value
 
-test('cpi-plan/sources: cloned without --refresh, each on its default branch; the root written from the list, its modules the modules organisations\', its omissions the active packages\', no lockfile; the release composed by haicc\'s download', async (t) => {
+test('cpi/plan/sources: cloned without --refresh, each on its default branch; the root written from the list, its modules the modules organisations\', its omissions the active packages\', no lockfile; the release composed by haicc\'s download', async (t) => {
   const s = scene()
   const exec = standInExec()
   const a = await sources(exec, form(s.cpi, { fetched: 'tp-org/base-installer' }))
@@ -92,7 +94,7 @@ test('cpi-plan/sources: cloned without --refresh, each on its default branch; th
   t.ok(exec.entries.some(e => e.level === 'info' && e.event === 'downloaded' && e.line === 'pkg-org: downloaded'), 'haicc\'s download said')
 })
 
-test('cpi-plan/sources: --refresh fetched to the default branch, checked out under its name; again nothing fetched; without --refresh nothing present changed, the root and the release kept', async (t) => {
+test('cpi/plan/sources: --refresh fetched to the default branch, checked out under its name; again nothing fetched; without --refresh nothing present changed, the root and the release kept', async (t) => {
   const s = scene()
   await sources(standInExec(), form(s.cpi))
   const second = Object.fromEntries(Object.keys(BRANCHES).map(repo => [repo, s.commit(repo, 'second\n')]))
@@ -115,7 +117,7 @@ test('cpi-plan/sources: --refresh fetched to the default branch, checked out und
   t.is(s.calls().length, 3, 'no download')
 })
 
-test('cpi-plan/sources: --refresh, a clone not listed removed and named, its organisation folder kept; a folder with none kept; again none removed', async (t) => {
+test('cpi/plan/sources: --refresh, a clone not listed removed and named, its organisation folder kept; a folder with none kept; again none removed', async (t) => {
   const s = scene()
   await sources(standInExec(), form(s.cpi))
   BRANCHES['mod-org/old'] = 'main'
@@ -135,7 +137,7 @@ test('cpi-plan/sources: --refresh, a clone not listed removed and named, its org
   t.alike(value(a).code.removed, [])
 })
 
-test('cpi-plan/sources: the active packages\' omissions differing, thrown, both named', async (t) => {
+test('cpi/plan/sources: the active packages\' omissions differing, thrown, both named', async (t) => {
   const s = scene()
   BRANCHES['pkg-org/q'] = 'main'
   FILES['pkg-org/q'] = { 'package.json': JSON.stringify({ name: 'q', status: 'active', signoff: {} }) + '\n', 'modules/third-party.json': JSON.stringify({ omitted: ['z'] }) + '\n' }
@@ -145,7 +147,7 @@ test('cpi-plan/sources: the active packages\' omissions differing, thrown, both 
   await t.exception(sources(standInExec(), form(s.cpi)), /omitted differs: pkg-org\/p \["x","y"\], pkg-org\/q \["z"\]/)
 })
 
-test('cpi-plan/sources: a clone failing, thrown, named; the repositories not yet started left out', async (t) => {
+test('cpi/plan/sources: a clone failing, thrown, named; the repositories not yet started left out', async (t) => {
   const s = scene()
   const more = Array.from({ length: 30 }, (_, i) => `mod-org/r${String(i).padStart(2, '0')}`)
   for (const repo of more) { BRANCHES[repo] = 'main'; s.origin(repo); delete BRANCHES[repo] }
@@ -156,7 +158,7 @@ test('cpi-plan/sources: a clone failing, thrown, named; the repositories not yet
   t.ok(cloned.length < more.length, `the rest not started: ${cloned.length} of ${more.length} cloned, those already started`)
 })
 
-test('cpi-plan/sources: a third-party list naming an entry twice, or one of another form, thrown, named, nothing cloned', async (t) => {
+test('cpi/plan/sources: a third-party list naming an entry twice, or one of another form, thrown, named, nothing cloned', async (t) => {
   const s = scene()
   put(s.cpi, 'scripts/third-party.json', '{\n  "dependencies": {\n    "dep-a": "latest",\n    "dep-a": "npm:dep-b@latest"\n  }\n}\n')
   await t.exception(sources(standInExec(), form(s.cpi)), /entries clashing, named twice: dep-a/)
@@ -165,14 +167,32 @@ test('cpi-plan/sources: a third-party list naming an entry twice, or one of anot
   t.absent(existsSync(join(s.code, 'mod-org')), 'nothing cloned')
 })
 
-test('cpi-plan/sources: a usage refused, an argument or --fetched without a repository; not in a CPI checkout, thrown', async (t) => {
+test('cpi/plan/sources: a usage refused, an argument or --fetched without a repository; not in a CPI checkout, thrown', async (t) => {
   const s = scene()
-  await t.exception(sources(standInExec(), form(s.cpi, {}, ['x'])), /cpi-plan\/sources \[--refresh\] \[--fetched=<org>\/<repo>\] \[--at=<CPI checkout>\]: no arguments, 1 given/)
+  await t.exception(sources(standInExec(), form(s.cpi, {}, ['x'])), /cpi\/plan\/sources \[--refresh\] \[--fetched=<org>\/<repo>\] \[--at=<CPI checkout>\]: no arguments, 1 given/)
   await t.exception(sources(standInExec(), form(s.cpi, { fetched: true })), /--fetched, no repository given/)
   mkdirSync(join(s.root, 'none'))
   await t.exception(sources(standInExec(), form(join(s.root, 'none'))), /not in CPI's checkout nor a task layer's worktree/)
   t.absent(existsSync(join(s.code, 'mod-org')), 'nothing cloned')
   t.alike(readdirSync(s.code), ['package-lock.json'])
+})
+
+test('cpi/plan/sources --dry-run: what it would clone, fetch and compose said, its attachment as the run\'s, nothing written', async (t) => {
+  const s = scene()
+  let a = await sources(standInExec(), form(s.cpi, { 'dry-run': true }))
+  t.is(a.message, 'Dry run: 3 repositories, 3 to clone, 0 to fetch, 0 to remove; the root to write, 0 modules, 0 third-party entries; the release to compose, 0 packages of 0 organisations; nothing cloned, fetched or written.')
+  t.alike(value(a), { code: { repositories: 3, cloned: 3, fetched: [], removed: [], active: [] }, refresh: false, root: { workspaces: 0, list: 0, packages: null, github: null, addons: null, aliases: 0, omit: [] }, release: { packages: 0, orgs: [], composed: null }, bare: Bare.version }, 'the run\'s attachment, nothing there yet')
+  t.alike([readdirSync(s.code), s.calls()], [['package-lock.json'], []], 'nothing cloned or written, haicc not called')
+  await sources(standInExec(), form(s.cpi))
+  for (const repo of Object.keys(BRANCHES)) s.commit(repo, 'second\n')
+  const before = () => [...Object.keys(BRANCHES).map(repo => state(s.code, repo)), readFileSync(join(s.code, 'package.json'), 'utf8'), readFileSync(join(s.src, 'haicc/packages'), 'utf8'), readdirSync(join(s.code, 'node_modules')), s.calls()]
+  const was = before()
+  const exec = standInExec()
+  a = await sources(exec, form(s.cpi, { refresh: true, fetched: 'tp-org/base-installer', 'dry-run': true }))
+  t.alike(value(a), { code: { repositories: 3, cloned: 0, fetched: ['mod-org/m', 'pkg-org/p', 'tp-org/base-installer', 'tp-org/upstream'], removed: [], active: ['pkg-org/p'] }, refresh: true, root: { workspaces: 1, list: 0, packages: null, github: null, addons: null, aliases: 0, omit: ['x', 'y'] }, release: { packages: 1, orgs: ['pkg-org'], composed: null }, bare: Bare.version }, '--refresh: each clone to fetch, the root and the release read from the clones')
+  t.is(a.message, 'Dry run: 3 repositories, 0 to clone, 4 to fetch, 0 to remove; the root to write, 1 module, 0 third-party entries; the release to compose, 1 package of 1 organisation; nothing cloned, fetched or written.')
+  t.alike(before(), was, 'nothing fetched, written or downloaded')
+  t.alike(exec.entries.map(e => e.event), ['list', 'dryRun'])
 })
 
 hook('removed after', () => {

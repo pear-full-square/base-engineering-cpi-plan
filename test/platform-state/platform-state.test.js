@@ -1,4 +1,4 @@
-// cpi-plan/platform-state on a stand-in CPI (a git checkout, its origin a
+// cpi/plan/platform-state on a stand-in CPI (a git checkout, its origin a
 // bare repository, its orgs.json stand-in organisations: pkg-org and
 // pkg-two packages, pkg-none packages with no folder, mod-org modules,
 // tp-org third-party), never CPI's own; its sources/ a stand-in: code/, the
@@ -7,13 +7,13 @@
 // organisation orgs.json does not name, not read; haicc/pins. The records
 // written into its sources/platform-state/, state.json and report.md; a
 // package's carried copies against their modules, in code, in info, both,
-// neither; the problems; run again, written anew; a usage thrown. Removed
-// after.
+// neither; the problems; run again, written anew; a usage thrown;
+// --dry-run, the report made, nothing written. Removed after.
 import test, { hook } from 'brittle'
 import { readFileSync, writeFileSync, existsSync, rmSync } from 'bare-fs'
 import { join } from 'bare-path'
 import { put, scratch, standInExec, cpiCheckout } from 'base-engineering-cpi/test/stand-in.js'
-import { platformState } from '../index.js'
+import { platformState } from '../../index.js'
 
 const dirs = []
 const ORGS = { 'pkg-org': { role: 'packages' }, 'pkg-two': { role: 'packages' }, 'pkg-none': { role: 'packages' }, 'mod-org': { role: 'modules' }, 'tp-org': { role: 'third-party' } }
@@ -75,9 +75,9 @@ function scene () {
   put(code, 'other-org/q/package.json', json({ name: 'q', principal: ['mod-org/o'], status: 'active', signoff }))
   return { cpi, out: join(cpi, 'sources/platform-state') }
 }
-const form = (cpi, args = []) => ({ protocol: 'cpi-plan', action: 'platform-state', uri: ['.'], args, flags: { at: cpi } })
+const form = (cpi, args = []) => ({ protocol: 'cpi/plan', action: 'platform-state', uri: ['.'], args, flags: { at: cpi } })
 
-test('cpi-plan/platform-state: state.json, the organisations orgs.json\'s packages organisations, the platforms the pins\', the statuses carried; every package of their folders whatever its status, every module; answered, the problems warned', async (t) => {
+test('cpi/plan/platform-state: state.json, the organisations orgs.json\'s packages organisations, the platforms the pins\', the statuses carried; every package of their folders whatever its status, every module; answered, the problems warned', async (t) => {
   const s = scene()
   const exec = standInExec()
   const a = await platformState(exec, form(s.cpi))
@@ -116,7 +116,7 @@ test('cpi-plan/platform-state: state.json, the organisations orgs.json\'s packag
   ])
 })
 
-test('cpi-plan/platform-state: report.md, its heading, the platforms, a package a row, a module a row, the problems after the tables; run again, written anew', async (t) => {
+test('cpi/plan/platform-state: report.md, its heading, the platforms, a package a row, a module a row, the problems after the tables; run again, written anew', async (t) => {
   const s = scene()
   await platformState(standInExec(), form(s.cpi))
   const md = readFileSync(join(s.out, 'report.md'), 'utf8')
@@ -131,10 +131,20 @@ test('cpi-plan/platform-state: report.md, its heading, the platforms, a package 
   t.absent(existsSync(join(s.out, 'left.json')), 'written anew')
 })
 
-test('cpi-plan/platform-state: a usage refused, an argument; nothing written', async (t) => {
+test('cpi/plan/platform-state: a usage refused, an argument; nothing written', async (t) => {
   const s = scene()
-  await t.exception(platformState(standInExec(), form(s.cpi, ['--json'])), /cpi-plan\/platform-state \[--at=<CPI checkout>\]: no arguments, 1 given/)
+  await t.exception(platformState(standInExec(), form(s.cpi, ['--json'])), /cpi\/plan\/platform-state \[--at=<CPI checkout>\]: no arguments, 1 given/)
   t.absent(existsSync(s.out))
+})
+
+test('cpi/plan/platform-state --dry-run: the report made, nothing written into sources/platform-state/', async (t) => {
+  const s = scene()
+  const exec = standInExec()
+  const a = await platformState(exec, { ...form(s.cpi), flags: { at: s.cpi, 'dry-run': true } })
+  t.is(a.message, `Dry run: the Platform State Report would be written: ${s.out}, 3 packages, 4 modules, 4 problems; nothing written.`)
+  t.alike(a.attachments[0].value, { written: null, packages: 3, modules: 4, problems: 4 }, 'the report made, its counts')
+  t.alike(exec.entries.map(e => [e.level, e.event]), [['verbose', 'read'], ['warn', 'problems'], ['info', 'dryRun']])
+  t.absent(existsSync(s.out), 'nothing written into sources/platform-state/')
 })
 
 hook('removed after', () => { for (const d of dirs) rmSync(d, { recursive: true, force: true }) })

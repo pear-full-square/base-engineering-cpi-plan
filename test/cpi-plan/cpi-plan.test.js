@@ -1,21 +1,22 @@
-// The protocol cpi-plan's handlers, through each with a stand-in exec:
-// cpi-plan/next on a stand-in main (a git repository, a bare one its
+// The protocol cpi/plan's handlers, through each with a stand-in exec:
+// cpi/plan/next on a stand-in main (a git repository, a bare one its
 // origin, a task's layer on origin/task/<label>: the pages read through the
 // one validator, the tasks in progress and their next line, the commands
-// named cpi-task's, one not read said; none, the backlog's first; the
-// backlog empty; a layer not main, thrown), and cpi-plan/add, /take, /pull,
+// named cpi/task's, one not read said; none, the backlog's first; the
+// backlog empty; a layer not main, thrown), and cpi/plan/add, /take, /pull,
 // /close on a stand-in CPI checkout with a bare origin (backlog/README.md
 // and wip/README.md: a task's round trip, each its pages committed alone,
 // the message given, and pushed; each again nothing written, nothing to
 // push; a push refused stopped, nothing forced, again the push alone; a
 // commit failed, again what it left committed and pushed; a line another
 // backlog line pulls in, pages not valid and a usage refused, nothing
-// written). Removed after.
+// written). Each --dry-run of add, take, pull and close: the edit checked
+// as the run does, nothing written, committed or pushed. Removed after.
 import test, { hook } from 'brittle'
 import { readFileSync, rmSync } from 'bare-fs'
 import { run } from 'base-engineering-cpi'
 import { join } from 'bare-path'
-import { next, add, take, pull, close } from '../index.js'
+import { next, add, take, pull, close } from '../../index.js'
 import { layer, put, page, logText, ev, point, scratch, git, standInExec, COPY, cpiCheckout } from 'base-engineering-cpi/test/stand-in.js'
 
 const line = label => COPY.find(l => l.includes(`] ${label}: `))
@@ -48,9 +49,9 @@ function main (wip, backlog, layers = {}) {
   git(dir, 'fetch', '-q', 'origin')
   return dir
 }
-const form = (action, at, args = []) => ({ protocol: 'cpi-plan', action, uri: ['.'], args, flags: { at } })
+const form = (action, at, args = []) => ({ protocol: 'cpi/plan', action, uri: ['.'], args, flags: { at } })
 
-test('cpi-plan/next: the tasks in progress, each its next line from its layer\'s remote branch, the commands cpi-task\'s; one not read, said; nothing written', async (t) => {
+test('cpi/plan/next: the tasks in progress, each its next line from its layer\'s remote branch, the commands cpi/task\'s; one not read, said; nothing written', async (t) => {
   const failed = [ev('done', 'plan'), point(false), ev('done', 'module', 'implementer'), ev('failed', 'module', 'task-leader', 'its tests failed')]
   const dir = main(['- `one`: the first task.', '  - `pulled`: a line it pulls in.', '- `two`: the second task.', '- `three`: no layer yet.'], ['- `later`: a task to do.'], {
     one: { lines: LINES, events: [ev('done', 'plan')] },
@@ -62,15 +63,15 @@ test('cpi-plan/next: the tasks in progress, each its next line from its layer\'s
   t.is(head, 'In progress: 3 tasks.')
   const as = label => { const [commit, date] = git(dir, 'show', '-s', '--format=%h %cs', `origin/task/${label}`).split(' '); return `origin/task/${label} as fetched, ${commit} of ${date}` }
   t.is(lines[0], `one: ${as('one')}: Next: commit [A cloud]: the layer committed and pushed; its action \`commit.js\`.`)
-  t.is(lines[1], `two: ${as('two')}: Evaluate the failure of module (its tests failed): its evaluation to add, cpi-task/route --evaluate; then resume, route or halt, the task leader with the collaborator.`, 'a task\'s command, cpi-task\'s')
+  t.is(lines[1], `two: ${as('two')}: Evaluate the failure of module (its tests failed): its evaluation to add, cpi/task/route --evaluate; then resume, route or halt, the task leader with the collaborator.`, 'a task\'s command, cpi/task\'s')
   t.ok(lines[2].startsWith('three: not read, origin/task/three: not there'), 'a task with no layer, said')
   t.alike(a.attachments[0].value.map(v => [v.label, v.next?.step ?? v.next?.evaluate ?? null, v.unplaced ?? null]), [['one', 'commit', []], ['two', 'module', []], ['three', null, null]], 'the pulled-in line not a task; none out of order')
-  t.is(a.attachments[0].value[1].next.command, 'cpi-task/route --evaluate')
+  t.is(a.attachments[0].value[1].next.command, 'cpi/task/route --evaluate')
   t.alike(exec.entries.map(e => [e.level, e.event]), [['verbose', 'read'], ['verbose', 'task'], ['verbose', 'task'], ['verbose', 'task'], ['info', 'said']])
   t.is(git(dir, 'status', '--porcelain'), '', 'nothing written')
 })
 
-test('cpi-plan/next: a task with an out-of-order log, its next line from the placed entries, not a problem; the unplaced reported beside it, warned', async (t) => {
+test('cpi/plan/next: a task with an out-of-order log, its next line from the placed entries, not a problem; the unplaced reported beside it, warned', async (t) => {
   const late = ev('done', 'plan', 'task-leader', 'plan again, out of order')
   const dir = main(['- `one`: the first task.'], [], { one: { lines: LINES, events: [ev('done', 'plan'), point(false), late, ev('done', 'module', 'implementer')] } })
   const exec = standInExec()
@@ -83,7 +84,7 @@ test('cpi-plan/next: a task with an out-of-order log, its next line from the pla
   t.is(exec.entries[2].line, 'one: out of order, not placed: entry 3 (done plan); the digest\'s.')
 })
 
-test('cpi-plan/next: nothing in progress, the backlog\'s first; the backlog empty, said', async (t) => {
+test('cpi/plan/next: nothing in progress, the backlog\'s first; the backlog empty, said', async (t) => {
   let a = await next(standInExec(), form('next', main([], ['- `first`: the first to do.', '- `second`: the next.'])))
   t.is(a.message, 'Nothing in progress; the backlog\'s first: first: the first to do.')
   t.alike(a.attachments[0], { name: 'backlog', type: 'line', value: { label: 'first', text: 'the first to do.' } })
@@ -91,14 +92,14 @@ test('cpi-plan/next: nothing in progress, the backlog\'s first; the backlog empt
   t.is(a.message, 'Nothing in progress, the backlog empty.')
 })
 
-test('cpi-plan/next: the pages not valid, thrown, each problem said', async (t) => {
+test('cpi/plan/next: the pages not valid, thrown, each problem said', async (t) => {
   await t.exception(next(standInExec(), form('next', main(['- `one`: the first task.'], ['- `one`: again.']))), /The backlog and wip\/ not valid, nothing done: one: 2 times, backlog\/README\.md:5, wip\/README\.md:5/)
 })
 
-test('cpi-plan/next: not CPI\'s main, a layer or neither, thrown', async (t) => {
+test('cpi/plan/next: not CPI\'s main, a layer or neither, thrown', async (t) => {
   const dir = layer(LINES, [])
   dirs.push(dir)
-  await t.exception(next(standInExec(), form('next', dir)), /not CPI's main, no wip\/README\.md/, 'a layer: cpi-task/next\'s')
+  await t.exception(next(standInExec(), form('next', dir)), /not CPI's main, no wip\/README\.md/, 'a layer: cpi/task/next\'s')
   await t.exception(next(standInExec(), form('next', join(dir, 'nowhere'))), /not CPI's main, no wip\/README\.md/)
 })
 
@@ -121,13 +122,13 @@ function checkout (backlog, wip) {
   return dir
 }
 const read = dir => ({ backlog: readFileSync(join(dir, 'backlog/README.md'), 'utf8'), wip: readFileSync(join(dir, 'wip/README.md'), 'utf8') })
-const formOf = (action, at, args, flags = {}) => ({ protocol: 'cpi-plan', action, uri: ['.'], args, flags: { at, ...flags } })
+const formOf = (action, at, args, flags = {}) => ({ protocol: 'cpi/plan', action, uri: ['.'], args, flags: { at, ...flags } })
 const by = (message, more = {}) => ({ message, ...more })
 // The last commit: its message, its files; pushed, origin's main the same.
 const last = dir => ({ message: git(dir, 'log', '-1', '--format=%s'), files: git(dir, 'show', '--name-only', '--format=', 'HEAD').split('\n'), pushed: git(dir, 'ls-remote', 'origin', 'main').split('\t')[0] === git(dir, 'rev-parse', 'HEAD'), clean: git(dir, 'status', '--porcelain') === '' })
 const short = dir => git(dir, 'rev-parse', '--short', 'HEAD')
 
-test('cpi-plan/add, /take, /pull, /close: a task\'s round trip, each its pages committed alone, the message given, and pushed', async (t) => {
+test('cpi/plan/add, /take, /pull, /close: a task\'s round trip, each its pages committed alone, the message given, and pushed', async (t) => {
   const dir = checkout([C, A, B], [])
   const exec = standInExec()
   t.is(await add(exec, formOf('add', dir, ['d', 'pulled in later.'], by('backlog: d added'))), `Added: d into the backlog, at its top; committed ${short(dir)}, pushed.`)
@@ -146,7 +147,7 @@ test('cpi-plan/add, /take, /pull, /close: a task\'s round trip, each its pages c
   t.alike(last(dir), { message: 'task closed: its summary', files: ['wip/README.md'], pushed: true, clean: true })
 })
 
-test('cpi-plan/add, /take, /pull, /close: only the pages written committed, another change left as it was', async (t) => {
+test('cpi/plan/add, /take, /pull, /close: only the pages written committed, another change left as it was', async (t) => {
   const dir = checkout([C, A], [])
   put(dir, 'orgs.json', '{}\n')
   await add(standInExec(), formOf('add', dir, ['new', 'a new line.'], by('backlog: new added')))
@@ -154,7 +155,7 @@ test('cpi-plan/add, /take, /pull, /close: only the pages written committed, anot
   t.is(git(dir, 'status', '--porcelain'), 'M orgs.json', 'the other change not committed')
 })
 
-test('cpi-plan/add, /take, /pull, /close: again, nothing written, nothing to push, warned', async (t) => {
+test('cpi/plan/add, /take, /pull, /close: again, nothing written, nothing to push, warned', async (t) => {
   const dir = checkout([C], [TASK, `  ${B}`])
   const before = read(dir)
   const head = git(dir, 'rev-parse', 'HEAD')
@@ -173,7 +174,7 @@ test('cpi-plan/add, /take, /pull, /close: again, nothing written, nothing to pus
   t.is(git(dir, 'rev-parse', 'HEAD'), head, 'no commit')
 })
 
-test('cpi-plan/take: a push refused, stopped, nothing forced, the commit kept; again, refused again; brought together by hand, again the push alone', async (t) => {
+test('cpi/plan/take: a push refused, stopped, nothing forced, the commit kept; again, refused again; brought together by hand, again the push alone', async (t) => {
   const dir = checkout([C, A, TASK, B], [])
   const other = join(dirs.at(-1), 'other')
   git(dirs.at(-1), 'clone', '-q', join(dirs.at(-1), 'origins', 'test-org/cpi-z.git'), other)
@@ -191,7 +192,7 @@ test('cpi-plan/take: a push refused, stopped, nothing forced, the commit kept; a
   t.is(git(dir, 'log', '-1', '--format=%s'), 'wip: task taken up')
 })
 
-test('cpi-plan/take, /close: a commit failed after the pages were written; again, what it left committed with the message given, then pushed', async (t) => {
+test('cpi/plan/take, /close: a commit failed after the pages were written; again, what it left committed with the message given, then pushed', async (t) => {
   const dir = checkout([C, A, TASK, B], [])
   put(dir, '.git/hooks/pre-commit', '#!/bin/sh\nexit 1\n')
   git(dir, 'config', 'core.hooksPath', '.git/hooks')
@@ -211,7 +212,7 @@ test('cpi-plan/take, /close: a commit failed after the pages were written; again
   t.alike(last(dir), { message: 'task closed: its summary', files: ['wip/README.md'], pushed: true, clean: true })
 })
 
-test('cpi-plan/take, /pull: a line another backlog line pulls in refused, named, nothing written', async (t) => {
+test('cpi/plan/take, /pull: a line another backlog line pulls in refused, named, nothing written', async (t) => {
   const dir = checkout(['- `big`: a larger task; pulls in: `x`.', '- `x`: a line big pulls in.', C], [TASK])
   const before = read(dir)
   await t.exception(take(standInExec(), formOf('take', dir, ['x'], by('m'))), /pulled in by another backlog line, not moved: x by big/)
@@ -219,7 +220,7 @@ test('cpi-plan/take, /pull: a line another backlog line pulls in refused, named,
   t.alike(read(dir), before)
 })
 
-test('cpi-plan/add, /take, /pull, /close: the pages not valid, refused, nothing written', async (t) => {
+test('cpi/plan/add, /take, /pull, /close: the pages not valid, refused, nothing written', async (t) => {
   const dir = checkout([C, A, C], [TASK])
   const before = read(dir)
   const head = git(dir, 'rev-parse', 'HEAD')
@@ -232,25 +233,76 @@ test('cpi-plan/add, /take, /pull, /close: the pages not valid, refused, nothing 
   t.is(git(dir, 'rev-parse', 'HEAD'), head)
 })
 
-test('cpi-plan/add, /take, /pull, /close: a usage refused by its own name, a refusal nothing written', async (t) => {
+test('cpi/plan/add, /take, /pull, /close: a usage refused by its own name, a refusal nothing written', async (t) => {
   const dir = checkout([C, A], [TASK])
   const before = read(dir)
   const head = git(dir, 'rev-parse', 'HEAD')
-  await t.exception(take(standInExec(), formOf('take', dir, [], by('m'))), /cpi-plan\/take <label> --message=<text> \[--at=<CPI checkout>\]: no label given/)
-  await t.exception(take(standInExec(), formOf('take', dir, ['a'])), /cpi-plan\/take <label> --message=<text> \[--at=<CPI checkout>\]: no message given, the commit's/)
-  await t.exception(pull(standInExec(), formOf('pull', dir, ['task'], by('m'))), /cpi-plan\/pull <label> <item> --message=<text> \[--at=<CPI checkout>\]: a task's label and the backlog line's, both/)
-  await t.exception(pull(standInExec(), formOf('pull', dir, ['task', 'a'], { message: true })), /cpi-plan\/pull .*: no message given/)
-  await t.exception(close(standInExec(), formOf('close', dir, [], by('m'))), /cpi-plan\/close <label> --message=<the task's summary> \[--at=<CPI checkout>\]: no label given/)
-  await t.exception(close(standInExec(), formOf('close', dir, ['task'], by(' '))), /cpi-plan\/close .*: no message given, the task's summary/)
-  await t.exception(add(standInExec(), formOf('add', dir, ['new'], by('m'))), /cpi-plan\/add <label> <text> --message=<text> \[--before=<label>\] \[--at=<CPI checkout>\]: the line's label and its text, two arguments, 1 given/)
-  await t.exception(add(standInExec(), formOf('add', dir, ['new', 'x.'])), /cpi-plan\/add .*: no message given/)
-  await t.exception(add(standInExec(), formOf('add', dir, ['new', 'x.'], by('m', { before: true }))), /cpi-plan\/add .*: --before, no label given/)
+  await t.exception(take(standInExec(), formOf('take', dir, [], by('m'))), /cpi\/plan\/take <label> --message=<text> \[--at=<CPI checkout>\]: no label given/)
+  await t.exception(take(standInExec(), formOf('take', dir, ['a'])), /cpi\/plan\/take <label> --message=<text> \[--at=<CPI checkout>\]: no message given, the commit's/)
+  await t.exception(pull(standInExec(), formOf('pull', dir, ['task'], by('m'))), /cpi\/plan\/pull <label> <item> --message=<text> \[--at=<CPI checkout>\]: a task's label and the backlog line's, both/)
+  await t.exception(pull(standInExec(), formOf('pull', dir, ['task', 'a'], { message: true })), /cpi\/plan\/pull .*: no message given/)
+  await t.exception(close(standInExec(), formOf('close', dir, [], by('m'))), /cpi\/plan\/close <label> --message=<the task's summary> \[--at=<CPI checkout>\]: no label given/)
+  await t.exception(close(standInExec(), formOf('close', dir, ['task'], by(' '))), /cpi\/plan\/close .*: no message given, the task's summary/)
+  await t.exception(add(standInExec(), formOf('add', dir, ['new'], by('m'))), /cpi\/plan\/add <label> <text> --message=<text> \[--before=<label>\] \[--at=<CPI checkout>\]: the line's label and its text, two arguments, 1 given/)
+  await t.exception(add(standInExec(), formOf('add', dir, ['new', 'x.'])), /cpi\/plan\/add .*: no message given/)
+  await t.exception(add(standInExec(), formOf('add', dir, ['new', 'x.'], by('m', { before: true }))), /cpi\/plan\/add .*: --before, no label given/)
   await t.exception(add(standInExec(), formOf('add', dir, ['new', 'x; pulls in: `gone`.'], by('m'))), /new: pulls in lines not in the backlog: gone: not in the backlog/)
   await t.exception(add(standInExec(), formOf('add', dir, ['new', 'x.'], by('m', { before: 'task' }))), /task: not in the backlog \(in wip\/, a task in progress\)/)
   await t.exception(take(standInExec(), formOf('take', dir, ['gone'], by('m'))), /gone: not in the backlog/)
   await t.exception(take(standInExec(), formOf('take', join(dir, '..', 'nowhere'), ['a'], by('m'))), /not in CPI's checkout nor a task layer's worktree/)
   t.alike(read(dir), before)
   t.is(git(dir, 'rev-parse', 'HEAD'), head)
+})
+
+// A dry run on a checkout: its answer, its exec's entries, and whether
+// the checkout was left as it was: its pages, its HEAD, its status and
+// origin's main.
+const untouched = dir => [read(dir), git(dir, 'rev-parse', 'HEAD'), git(dir, 'status', '--porcelain'), git(dir, 'ls-remote', 'origin', 'main')]
+const dry = async (fn, action, dir, args, more = {}) => {
+  const exec = standInExec()
+  const before = untouched(dir)
+  const said = await fn(exec, formOf(action, dir, args, by('m', { ...more, 'dry-run': true })))
+  return { said, events: exec.entries.map(e => [e.level, e.event]), unchanged: JSON.stringify(untouched(dir)) === JSON.stringify(before) }
+}
+const WRITTEN = pages => `Dry run: ${pages} would be written, committed with the message given and pushed to origin's main; nothing written.`
+const NOTHING = 'Dry run: nothing to write; any pages a failed commit left would be committed, any commits not pushed pushed; nothing written.'
+
+test('cpi/plan/add --dry-run: the line checked, nothing written, committed or pushed', async (t) => {
+  const dir = checkout([C, A], [TASK])
+  let r = await dry(add, 'add', dir, ['new', 'a new line; pulls in: `c`.'], { before: 'a' })
+  t.alike([r.said, r.events, r.unchanged], [WRITTEN('backlog/README.md'), [['verbose', 'read'], ['info', 'dryRun']], true])
+  r = await dry(add, 'add', dir, ['c', 'again.'])
+  t.alike([r.said, r.unchanged], [NOTHING, true], 'there already, nothing to write')
+  await t.exception(add(standInExec(), formOf('add', dir, ['new', 'x; pulls in: `gone`.'], by('m', { 'dry-run': true }))), /new: pulls in lines not in the backlog: gone: not in the backlog/, 'the line checked as the run does')
+  t.ok((await dry(add, 'add', dir, ['other', 'x.'])).unchanged, 'nothing written, committed or pushed')
+})
+
+test('cpi/plan/take --dry-run: the lines to move checked, nothing written, committed or pushed', async (t) => {
+  const dir = checkout([C, A, TASK, B, '- `big`: a larger task; pulls in: `x`.', '- `x`: a line big pulls in.'], [])
+  let r = await dry(take, 'take', dir, ['task'])
+  t.alike([r.said, r.events, r.unchanged], [WRITTEN('backlog/README.md and wip/README.md'), [['verbose', 'read'], ['info', 'dryRun']], true])
+  await t.exception(take(standInExec(), formOf('take', dir, ['x'], by('m', { 'dry-run': true }))), /pulled in by another backlog line, not moved: x by big/, 'the lines to move checked as the run does')
+  await t.exception(take(standInExec(), formOf('take', dir, ['gone'], by('m', { 'dry-run': true }))), /gone: not in the backlog/)
+  r = await dry(take, 'take', checkout([C], [TASK]), ['task'])
+  t.alike([r.said, r.unchanged], [NOTHING, true], 'in wip/ already, nothing to write')
+})
+
+test('cpi/plan/pull --dry-run: the line to pull checked, nothing written, committed or pushed', async (t) => {
+  const dir = checkout([C, D], [TASK, `  ${B}`])
+  let r = await dry(pull, 'pull', dir, ['task', 'd'])
+  t.alike([r.said, r.events, r.unchanged], [WRITTEN('backlog/README.md and wip/README.md'), [['verbose', 'read'], ['info', 'dryRun']], true])
+  r = await dry(pull, 'pull', dir, ['task', 'b'])
+  t.alike([r.said, r.unchanged], [NOTHING, true], 'beneath it already, nothing to write')
+  await t.exception(pull(standInExec(), formOf('pull', dir, ['task', 'gone'], by('m', { 'dry-run': true }))), /gone: not in the backlog/, 'the line to pull checked as the run does')
+  await t.exception(pull(standInExec(), formOf('pull', dir, ['other', 'd'], by('m', { 'dry-run': true }))), /other: not a task in wip\//)
+})
+
+test('cpi/plan/close --dry-run: the block to remove found, nothing written, committed or pushed', async (t) => {
+  const dir = checkout([C], [TASK, `  ${B}`, `  ${A}`])
+  let r = await dry(close, 'close', dir, ['task'])
+  t.alike([r.said, r.events, r.unchanged], [WRITTEN('wip/README.md'), [['verbose', 'read'], ['info', 'dryRun']], true])
+  r = await dry(close, 'close', dir, ['other'])
+  t.alike([r.said, r.unchanged], [NOTHING, true], 'not in wip/, nothing to write')
 })
 
 hook('removed after', () => { for (const d of dirs) rmSync(d, { recursive: true, force: true }) })

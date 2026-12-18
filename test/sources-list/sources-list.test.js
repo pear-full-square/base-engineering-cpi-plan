@@ -1,4 +1,4 @@
-// cpi-plan/sources-list on a stand-in CPI (a git checkout, its origin a bare
+// cpi/plan/sources-list on a stand-in CPI (a git checkout, its origin a bare
 // repository, its orgs.json stand-in organisations, its sources list), never
 // CPI's own; gh a stand-in first on PATH, its answers files of the test's,
 // its calls recorded: the real gh, GitHub's, left out (local's runs). The
@@ -11,7 +11,7 @@ import { readFileSync, rmSync, existsSync } from 'bare-fs'
 import { join } from 'bare-path'
 import { run } from 'base-engineering-cpi'
 import { put, scratch, git, standInExec, cpiCheckout } from 'base-engineering-cpi/test/stand-in.js'
-import { sourcesList } from '../index.js'
+import { sourcesList } from '../../index.js'
 
 const dirs = []
 const PATH = process.env.PATH
@@ -33,7 +33,8 @@ function scene (code) {
   const calls = () => existsSync(join(gh, 'calls')) ? readFileSync(join(gh, 'calls'), 'utf8').trim().split('\n') : []
   return { root, cpi, answer, calls }
 }
-const form = (cpi, flags = {}, args = [], dryRun = false) => ({ protocol: 'cpi-plan', action: 'sources-list', uri: ['.'], args, flags: { at: cpi, ...flags }, dryRun })
+// the form as the dispatcher gives it: a dry run --dry-run among the flags
+const form = (cpi, flags = {}, args = [], dryRun = false) => ({ protocol: 'cpi/plan', action: 'sources-list', uri: ['.'], args, flags: { at: cpi, ...flags, ...(dryRun ? { 'dry-run': true } : {}) } })
 const listOf = cpi => JSON.parse(readFileSync(join(cpi, LIST), 'utf8')).code
 const last = dir => ({ message: git(dir, 'log', '-1', '--format=%s'), files: git(dir, 'show', '--name-only', '--format=', 'HEAD').split('\n'), pushed: git(dir, 'ls-remote', 'origin', 'main').split('\t')[0] === git(dir, 'rev-parse', 'HEAD'), clean: git(dir, 'status', '--porcelain') === '' })
 const short = dir => git(dir, 'rev-parse', '--short', 'HEAD')
@@ -47,7 +48,7 @@ function answers (s) {
 }
 const EXPECTED = ['mod-org/m', ...Array.from({ length: 98 }, (_, i) => `pkg-org/r${String(i).padStart(3, '0')}`), 'pkg-org/zz']
 
-test('cpi-plan/sources-list: orgs.json\'s organisations, each its repositories from gh, paged, an archived and a profile one left out; changed, written, committed alone with the message given, pushed; again, unchanged, nothing written, nothing to push', async (t) => {
+test('cpi/plan/sources-list: orgs.json\'s organisations, each its repositories from gh, paged, an archived and a profile one left out; changed, written, committed alone with the message given, pushed; again, unchanged, nothing written, nothing to push', async (t) => {
   const s = scene(['mod-org/m', 'pkg-org/gone'])
   answers(s)
   put(s.cpi, 'orgs.json', JSON.stringify({ 'pkg-org': { role: 'packages' }, 'mod-org': { role: 'modules' }, 'tp-org': { role: 'third-party' } }) + '\n')
@@ -69,7 +70,7 @@ test('cpi-plan/sources-list: orgs.json\'s organisations, each its repositories f
   t.is(git(s.cpi, 'rev-parse', 'HEAD'), head, 'no commit')
 })
 
-test('cpi-plan/sources-list: a dry run, gh read, what it would write, commit and push said, nothing written', async (t) => {
+test('cpi/plan/sources-list: a dry run, gh read, what it would write, commit and push said, nothing written', async (t) => {
   const s = scene(['mod-org/m'])
   answers(s)
   const head = git(s.cpi, 'rev-parse', 'HEAD')
@@ -84,7 +85,7 @@ test('cpi-plan/sources-list: a dry run, gh read, what it would write, commit and
   t.is(b.message, `Dry run: ${LIST} unchanged, 100 repositories; nothing to commit or push; nothing written.`)
 })
 
-test('cpi-plan/sources-list: a commit failed after the list was written; again, what it left committed with the message given, then pushed; a push refused, stopped, nothing forced, again the push alone', async (t) => {
+test('cpi/plan/sources-list: a commit failed after the list was written; again, what it left committed with the message given, then pushed; a push refused, stopped, nothing forced, again the push alone', async (t) => {
   const s = scene(['mod-org/m'])
   answers(s)
   put(s.cpi, '.git/hooks/pre-commit', '#!/bin/sh\nexit 1\n')
@@ -120,12 +121,12 @@ test('cpi-plan/sources-list: a commit failed after the list was written; again, 
   t.is(git(s.cpi, 'ls-remote', 'origin', 'main').split('\t')[0], git(s.cpi, 'rev-parse', 'HEAD'))
 })
 
-test('cpi-plan/sources-list: gh failing, thrown, nothing written; a usage refused, an argument or no message', async (t) => {
+test('cpi/plan/sources-list: gh failing, thrown, nothing written; a usage refused, an argument or no message', async (t) => {
   const s = scene(['mod-org/m'])
   put(s.cpi, 'orgs.json', JSON.stringify({ fail: { role: 'packages' } }) + '\n')
   await t.exception(sourcesList(standInExec(), form(s.cpi, { message: 'm' })), /gh api orgs\/fail\/repos\?per_page=100&page=1: gh: HTTP 404/)
-  await t.exception(sourcesList(standInExec(), form(s.cpi, { message: 'm' }, ['x'])), /cpi-plan\/sources-list --message=<text> \[--at=<CPI checkout>\] \[--dry-run\]: no arguments, 1 given/)
-  await t.exception(sourcesList(standInExec(), form(s.cpi)), /cpi-plan\/sources-list .*: no message given, the commit's/)
+  await t.exception(sourcesList(standInExec(), form(s.cpi, { message: 'm' }, ['x'])), /cpi\/plan\/sources-list --message=<text> \[--at=<CPI checkout>\] \[--dry-run\]: no arguments, 1 given/)
+  await t.exception(sourcesList(standInExec(), form(s.cpi)), /cpi\/plan\/sources-list .*: no message given, the commit's/)
   await t.exception(sourcesList(standInExec(), form(s.cpi, { message: true }, [], true)), /no message given/, 'a dry run too')
   t.alike(listOf(s.cpi), ['mod-org/m'], 'nothing written')
 })
